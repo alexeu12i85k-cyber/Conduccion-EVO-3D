@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'Conduccion-EVO-Android.zip.b64'
+      - 'app/**'
+      - 'build.gradle'
+      - 'settings.gradle'
       - '.github/workflows/crear-apk.yml'
 permissions:
   contents: read
@@ -16,54 +18,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Instalar SDK Android
-        shell: bash
         run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/19.0/bin:$ANDROID_HOME/cmdline-tools/16.0/bin:$ANDROID_HOME/cmdline-tools/bin:$PATH"
           set -o pipefail
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Restaurar proyecto Android
+      - name: Verificar JavaScript del juego
         run: |
-          base64 -d Conduccion-EVO-Android.zip.b64 > Conduccion-EVO-Android.zip
           python3 - <<'PY'
-          import struct, pathlib, zlib
-          b=pathlib.Path("Conduccion-EVO-Android.zip").read_bytes()
-          root=pathlib.Path("proyecto"); root.mkdir(exist_ok=True)
-          pos=0
-          while b[pos:pos+4]==b"PK\x03\x04":
-              h=struct.unpack_from("<IHHHHHIIIHH",b,pos)
-              _,_,flags,method,_,_,crc,cs,us,nl,el=h
-              name=b[pos+30:pos+30+nl].decode()
-              start=pos+30+nl+el
-              if flags & 8:
-                  d=zlib.decompressobj(-15)
-                  data=d.decompress(b[start:])
-                  consumed=len(b[start:])-len(d.unused_data)
-                  if not d.eof: raise RuntimeError("Archivo incompleto: "+name)
-                  pos=start+consumed
-                  if b[pos:pos+4]==b"PK\x07\x08": pos+=16
-                  else: pos+=12
-              else:
-                  raw=b[start:start+cs]
-                  data=zlib.decompress(raw,-15) if method==8 else raw
-                  pos=start+cs
-              target=root/name
-              if name.endswith("/"): target.mkdir(parents=True,exist_ok=True)
-              else:
-                  target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-              print("Recuperado:",name,len(data))
-          assert (root/"app/src/main/assets/index.html").is_file(), "Falta juego original"
+          import re,pathlib
+          html=pathlib.Path('app/src/main/assets/index.html').read_text()
+          script=re.search(r'<script>(.*?)</script>',html,re.S)
+          assert script
+          pathlib.Path('/tmp/game.js').write_text(script.group(1))
           PY
+          node --check /tmp/game.js
       - name: Compilar APK
-        working-directory: proyecto
         run: gradle assembleDebug --no-daemon
+      - name: Verificar APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Conduccion-EVO-3D-APK
-          path: proyecto/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
