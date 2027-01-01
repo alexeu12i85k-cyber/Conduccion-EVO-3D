@@ -166,7 +166,9 @@ func _set_touch(action: String, pressed: bool) -> void:
         "gas": touch_gas = pressed
         "brake": touch_brake = pressed
 
-func _box(pos: Vector3, size: Vector3, material: Material, parent: Node3D = self) -> MeshInstance3D:
+func _box(pos: Vector3, size: Vector3, material: Material, parent: Node3D = null) -> MeshInstance3D:
+    if parent == null:
+        parent = self
     var node := MeshInstance3D.new()
     var mesh := BoxMesh.new()
     mesh.size = size
