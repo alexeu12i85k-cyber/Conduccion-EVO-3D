@@ -54,6 +54,7 @@ func _build_world() -> void:
     for side in [-1, 1]:
         _box(Vector3(side * 7.2, 0.12, 0), Vector3(0.35, 0.28, 220), curb)
     _make_city()
+    _make_roadside_details()
 
 func _make_city() -> void:
     var rng := RandomNumberGenerator.new()
@@ -78,9 +79,36 @@ func _make_city() -> void:
                     var wx := side * (14.0 + (width * 0.22) + col * 1.4)
                     _box(Vector3(wx, 1.5 + floor_index * 2.6, z + depth * 0.5 + 0.03), Vector3(0.75, 1.05, 0.08), window_mat)
 
+func _make_roadside_details() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 904
+    var trunk_mat := StandardMaterial3D.new()
+    trunk_mat.albedo_color = Color(0.25, 0.16, 0.1)
+    var leaf_mat := StandardMaterial3D.new()
+    leaf_mat.albedo_color = Color(0.12, 0.3, 0.18)
+    for side in [-1, 1]:
+        for i in range(18):
+            var z := -92.0 + i * 10.5
+            var px := side * rng.randf_range(9.0, 11.0)
+            _box(Vector3(px, 1.0, z), Vector3(0.35, 2.0, 0.35), trunk_mat)
+            var crown := MeshInstance3D.new()
+            var sphere := SphereMesh.new()
+            sphere.radius = 1.15
+            sphere.height = 2.4
+            crown.mesh = sphere
+            crown.material_override = leaf_mat
+            crown.position = Vector3(px, 2.7, z)
+            add_child(crown)
+
 func _build_vehicle() -> void:
     vehicle = CharacterBody3D.new()
     vehicle.set_script(VehicleScript)
+    var collider := CollisionShape3D.new()
+    var collision_box := BoxShape3D.new()
+    collision_box.size = Vector3(1.9, 1.35, 4.0)
+    collider.shape = collision_box
+    collider.position.y = 0.82
+    vehicle.add_child(collider)
     add_child(vehicle)
     var body_mat := StandardMaterial3D.new()
     body_mat.albedo_color = Color(0.78, 0.12, 0.08)
